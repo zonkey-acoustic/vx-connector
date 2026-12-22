@@ -5,8 +5,9 @@ using System.Text.Json.Serialization;
 namespace VxProxy;
 
 /// <summary>
-/// Persists VX Connector's own preferences: the last-used mode, and whether to check
-/// GitHub for new releases. Read on startup; written when the user changes either from
+/// Persists VX Connector's own preferences: the last-used mode, whether to check
+/// GitHub for new releases, and the IP of a simulator running on another PC. Read on
+/// startup; written when the user changes one from
 /// the tray menu. CLI flags are intentionally transient and never touch this file —
 /// they're one-shot overrides.
 ///
@@ -35,7 +36,7 @@ public static class UserSettings
         "VxConnector", "settings.json");
 
     /// <summary>What's on disk. Null members mean "the file didn't say".</summary>
-    private sealed record Stored(EngineMode? LastMode, bool? UpdateChecks, int Schema);
+    private sealed record Stored(EngineMode? LastMode, bool? UpdateChecks, string? SimulatorIp, int Schema);
 
     public static EngineMode? LoadLastMode()
     {
@@ -45,18 +46,25 @@ public static class UserSettings
         if (stored.Schema < CurrentSchema)
         {
             mode = MigrateFolderWatcher(mode);
-            Write(mode, stored.UpdateChecks);
+            Write(stored with { LastMode = mode });
         }
 
         return mode;
     }
 
-    public static void SaveLastMode(EngineMode mode) => Write(mode, Read().UpdateChecks);
+    public static void SaveLastMode(EngineMode mode) => Write(Read() with { LastMode = mode });
 
     /// <summary>Background update checks are on unless the user turned them off.</summary>
     public static bool LoadUpdateChecksEnabled() => Read().UpdateChecks ?? true;
 
-    public static void SaveUpdateChecksEnabled(bool enabled) => Write(Read().LastMode, enabled);
+    public static void SaveUpdateChecksEnabled(bool enabled) =>
+        Write(Read() with { UpdateChecks = enabled });
+
+    /// <summary>IPv4 address of the PC the sim runs on, or null for this PC.</summary>
+    public static string? LoadSimulatorIp() =>
+        SimConfig.TryParseSimulatorIp(Read().SimulatorIp, out var ip) ? ip : null;
+
+    public static void SaveSimulatorIp(string? ip) => Write(Read() with { SimulatorIp = ip });
 
     /// <summary>
     /// A saved FolderWatcher mode comes from v1.3.3 or earlier (the only forwarding
@@ -80,7 +88,7 @@ public static class UserSettings
         try
         {
             // No file yet: nothing saved, and nothing to migrate either.
-            if (!File.Exists(SettingsPath)) return new Stored(null, null, CurrentSchema);
+            if (!File.Exists(SettingsPath)) return new Stored(null, null, null, CurrentSchema);
 
             using var doc = JsonDocument.Parse(File.ReadAllBytes(SettingsPath));
             var root = doc.RootElement;
@@ -98,20 +106,25 @@ public static class UserSettings
                     ? c.GetBoolean()
                     : null;
 
+            string? simulatorIp =
+                root.TryGetProperty("simulatorIp", out var ip) && ip.ValueKind == JsonValueKind.String
+                    ? ip.GetString()
+                    : null;
+
             int schema = root.TryGetProperty("schema", out var s) && s.ValueKind == JsonValueKind.Number
                 ? s.GetInt32()
                 : 1;
 
-            return new Stored(mode, checks, schema);
+            return new Stored(mode, checks, simulatorIp, schema);
         }
         catch
         {
             // Locked or malformed — treat as no saved preferences.
         }
-        return new Stored(null, null, CurrentSchema);
+        return new Stored(null, null, null, CurrentSchema);
     }
 
-    private static void Write(EngineMode? lastMode, bool? updateChecks)
+    private static void Write(Stored settings)
     {
         try
         {
@@ -122,8 +135,9 @@ public static class UserSettings
                 new
                 {
                     schema = CurrentSchema,
-                    lastMode = lastMode?.ToString(),
-                    checkForUpdates = updateChecks,
+                    lastMode = settings.LastMode?.ToString(),
+                    checkForUpdates = settings.UpdateChecks,
+                    simulatorIp = settings.SimulatorIp,
                 },
                 new JsonSerializerOptions
                 {

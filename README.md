@@ -50,6 +50,14 @@ On first launch VX Connector picks **Infinite Tees** if it's installed and **Ope
 
 VX Connector remembers your choice. You can also pick on the command line with `--proxy-itees` or `--proxy-open-api`.
 
+### Simulator on another PC
+
+If your sim runs on a different PC from ProTee Labs, right-click the tray icon, choose **Simulator IP…** and enter that PC's IPv4 address. Leave it blank to go back to this PC. VX Connector remembers the setting.
+
+- VX Connector still runs on the same PC as ProTee Labs.
+- The sim must accept connections from the network, and the firewall on its PC must allow the port (999 for Infinite Tees, 921 for OpenAPI Compatible).
+- VX Connector can't read a custom port from the other PC, so the sim must use the default one.
+
 ## Tray Icon
 
 | Color  | Meaning |
@@ -62,6 +70,7 @@ Double-click the icon to open the log window. Right-click it for:
 
 - **Show Log**
 - **Switch to …**: change your sim (see above)
+- **Simulator IP…**: send shots to a sim on another PC
 - **Start with Windows**: launch at login. Turn it off here or in Task Manager's Startup apps
 - **Check for Updates…** / **Automatically Check for Updates**
 - **Quit**

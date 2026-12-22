@@ -240,16 +240,16 @@ public class MainForm : Form
         {
             const string suffix = " (legacy folder watcher)";
             return _engine.IsConnected
-                ? (green, $"Connected to {sim} on port {port}{suffix}")
-                : (amber, $"Disconnected from {sim} on port {port}{suffix}");
+                ? (green, $"Connected to {sim} {_engine.DescribeEndpoint(port)}{suffix}")
+                : (amber, $"Disconnected from {sim} {_engine.DescribeEndpoint(port)}{suffix}");
         }
 
         // With ProTee Labs away the sim link is closed on purpose, so there is no
         // "connected to the sim but waiting for PTL" state left to report.
         return (_engine.IsUpstreamConnected, _engine.IsConnected) switch
         {
-            (true, true) => (green, $"Connected — ProTee Labs and {sim} on port {port}"),
-            (true, false) => (amber, $"Waiting for {sim} on port {port}"),
+            (true, true) => (green, $"Connected — ProTee Labs and {sim} {_engine.DescribeEndpoint(port)}"),
+            (true, false) => (amber, $"Waiting for {sim} {_engine.DescribeEndpoint(port)}"),
             _ => (amber, $"Waiting for ProTee Labs — {sim} link closed until it connects"),
         };
     }

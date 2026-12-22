@@ -19,7 +19,11 @@ public class TrayApplicationContext : ApplicationContext
         SimTarget detectedSim = SimTarget.None)
     {
         _detectedSim = detectedSim;
-        _engine = new ProxyEngine { Mode = startupMode };
+        _engine = new ProxyEngine
+        {
+            Mode = startupMode,
+            SimulatorIp = UserSettings.LoadSimulatorIp(),
+        };
         _form = new MainForm(_engine, detectedSim);
 
         // Constructing a Control installs the WinForms sync context, so this is a valid
@@ -140,7 +144,7 @@ public class TrayApplicationContext : ApplicationContext
     private string ForwardingStatusText(string modeLabel)
     {
         var (sim, port) = _engine.ResolveForwardTarget();
-        return $"VX Connector — {modeLabel} → {sim} :{port}";
+        return $"VX Connector — {modeLabel} → {sim} {_engine.SimulatorIp}:{port}";
     }
 
     /// <summary>
@@ -151,7 +155,7 @@ public class TrayApplicationContext : ApplicationContext
     private string ProxyStatusText()
     {
         var (sim, port) = _engine.ResolveForwardTarget();
-        var baseText = $"VX Connector — Proxy → {sim} :{port}";
+        var baseText = $"VX Connector — Proxy → {sim} {_engine.SimulatorIp}:{port}";
 
         // Only two states below, not four: with PTL away we close the sim link on
         // purpose, so "waiting for the sim" would be reporting our own doing as
@@ -225,6 +229,7 @@ public class TrayApplicationContext : ApplicationContext
             "Switch to Infinite Tees",
             null,
             (_, _) => SwitchEngineMode(EngineMode.ProxyInfiniteTees));
+        var simulatorIpItem = menu.Items.Add("Simulator IP…", null, (_, _) => ChangeSimulatorIp());
 
         menu.Items.Add(new ToolStripSeparator());
         var startWithWindowsItem = new ToolStripMenuItem("Start with Windows")
@@ -259,6 +264,7 @@ public class TrayApplicationContext : ApplicationContext
                 _engine.IsRunning ? "Pause" :
                 "Start";
 
+            simulatorIpItem.Text = $"Simulator IP ({_engine.SimulatorIp ?? "this PC"})…";
             toDrillsItem.Visible = _engine.Mode != EngineMode.ProxyDrills;
             toIteesItem.Visible = _engine.Mode != EngineMode.ProxyInfiniteTees;
         };
@@ -481,6 +487,20 @@ public class TrayApplicationContext : ApplicationContext
 
         _engine.RestartIn(mode);
         UserSettings.SaveLastMode(mode);
+        ApplyStatus(_engine.Status, forceRefresh: true);
+    }
+
+    private void ChangeSimulatorIp()
+    {
+        using var dialog = new SimulatorIpDialog(_engine.SimulatorIp);
+        if (dialog.ShowDialog() != DialogResult.OK || dialog.SimulatorIp == _engine.SimulatorIp) return;
+
+        _engine.SimulatorIp = dialog.SimulatorIp;
+        UserSettings.SaveSimulatorIp(dialog.SimulatorIp);
+        _engine.RaiseLog($"Simulator address changed to {dialog.SimulatorIp ?? "this PC"}.");
+
+        // Paused or stopped stays that way; the address applies on the next start.
+        if (_engine.IsRunning) _engine.RestartIn(_engine.Mode);
         ApplyStatus(_engine.Status, forceRefresh: true);
     }
 

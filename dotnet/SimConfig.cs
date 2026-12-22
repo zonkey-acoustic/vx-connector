@@ -1,4 +1,6 @@
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -25,6 +27,28 @@ public static class SimConfig
     public static bool IsInfiniteTeesInstalled() => Directory.Exists(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "InfiniteTees"));
+
+    /// <summary>
+    /// Parse a user-entered simulator address. Blank and loopback both mean "this PC" and
+    /// yield null. Returns false for anything that isn't a full dotted IPv4 address;
+    /// IPAddress.TryParse alone would accept "5" as 0.0.0.5.
+    /// </summary>
+    public static bool TryParseSimulatorIp(string? text, out string? ip)
+    {
+        ip = null;
+        text = text?.Trim();
+        if (string.IsNullOrEmpty(text)) return true;
+
+        if (text.Split('.').Length != 4
+            || !IPAddress.TryParse(text, out var address)
+            || address.AddressFamily != AddressFamily.InterNetwork
+            || address.Equals(IPAddress.Any)
+            || address.Equals(IPAddress.Broadcast))
+            return false;
+
+        if (!IPAddress.IsLoopback(address)) ip = address.ToString();
+        return true;
+    }
 
     private static readonly Regex PortRegex = new(@"Port=(\d+)", RegexOptions.Compiled);
 

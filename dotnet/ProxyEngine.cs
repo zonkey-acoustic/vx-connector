@@ -59,7 +59,17 @@ public record ShotInfo(
 /// </summary>
 public class ProxyEngine : IDisposable
 {
-    private const string ForwardHost = "127.0.0.1";
+    /// <summary>
+    /// IPv4 address of the PC the sim runs on, or null for this PC. Takes effect on the
+    /// next connect, so call <see cref="RestartIn"/> after changing it while running.
+    /// </summary>
+    public string? SimulatorIp { get; set; }
+
+    private string ForwardHost => SimulatorIp ?? "127.0.0.1";
+
+    /// <summary>Where the sim is, for status and log text: "on port 921" or "at 192.168.1.50:921".</summary>
+    public string DescribeEndpoint(int port) =>
+        SimulatorIp is { } ip ? $"at {ip}:{port}" : $"on port {port}";
 
     private CancellationTokenSource? _cts;
     private ShotFolderWatcher? _folderWatcher;
@@ -320,17 +330,20 @@ public class ProxyEngine : IDisposable
     /// <summary>
     /// Resolve the forward target from the current Mode. The port is re-read
     /// from sim config each call so a user changing the sim's port mid-session
-    /// is picked up on the next shot.
+    /// is picked up on the next shot. Those configs describe sims installed on this PC,
+    /// so a sim on another PC gets the default port instead.
     /// </summary>
     public (string sim, int port) ResolveForwardTarget() => Mode switch
     {
         EngineMode.FolderWatcherDrills or EngineMode.ProxyDrills =>
-            (SimTarget.Drills.DisplayName(), SimConfig.GetDrillsPort() ?? 921),
+            (SimTarget.Drills.DisplayName(), LocalPort(SimConfig.GetDrillsPort) ?? 921),
         EngineMode.FolderWatcherInfiniteTees or EngineMode.ProxyInfiniteTees =>
-            (SimTarget.InfiniteTees.DisplayName(), SimConfig.GetInfiniteTeesPort() ?? 999),
+            (SimTarget.InfiniteTees.DisplayName(), LocalPort(SimConfig.GetInfiniteTeesPort) ?? 999),
         _ => throw new InvalidOperationException(
             "ResolveForwardTarget is only valid in a forwarding mode."),
     };
+
+    private int? LocalPort(Func<int?> readConfig) => SimulatorIp is null ? readConfig() : null;
 
     public void Stop()
     {
@@ -678,13 +691,13 @@ public class ProxyEngine : IDisposable
             }
             catch (SocketException sex)
             {
-                EmitConnectFailure($"Cannot reach {sim} on port {port}: {sex.SocketErrorCode} ({sex.Message})");
+                EmitConnectFailure($"Cannot reach {sim} {DescribeEndpoint(port)}: {sex.SocketErrorCode} ({sex.Message})");
                 client.Dispose();
                 return false;
             }
             catch (OperationCanceledException) when (connectTimeout.IsCancellationRequested)
             {
-                EmitConnectFailure($"Cannot reach {sim} on port {port}: connect timed out after 5s");
+                EmitConnectFailure($"Cannot reach {sim} {DescribeEndpoint(port)}: connect timed out after 5s");
                 client.Dispose();
                 return false;
             }
@@ -696,7 +709,7 @@ public class ProxyEngine : IDisposable
             }
             catch (Exception ex)
             {
-                EmitConnectFailure($"Cannot reach {sim} on port {port}: {ex.Message}");
+                EmitConnectFailure($"Cannot reach {sim} {DescribeEndpoint(port)}: {ex.Message}");
                 client.Dispose();
                 return false;
             }
@@ -711,6 +724,16 @@ public class ProxyEngine : IDisposable
                 return false;
             }
 
+            // A remote PC can vanish (sleep, Wi-Fi drop) without closing the socket. Keep-alive
+            // makes the reader fail within ~25s so the link is reported down and retried.
+            if (SimulatorIp is not null)
+            {
+                client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+                client.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, 10);
+                client.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 3);
+                client.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, 5);
+            }
+
             _persistentClient = client;
             _persistentStream = client.GetStream();
             IsConnected = true;
@@ -721,7 +744,7 @@ public class ProxyEngine : IDisposable
                 ? $" after {(DateTime.UtcNow - since).TotalSeconds:F1}s down"
                 : string.Empty;
             _simDownSinceUtc = null;
-            Emit($"Connected to {sim} on :{port} (persistent){downFor}.");
+            Emit($"Connected to {sim} {DescribeEndpoint(port)} (persistent){downFor}.");
 
             // Background reader; captured stream so it survives field swaps.
             var streamRef = _persistentStream;
