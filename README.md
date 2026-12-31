@@ -83,6 +83,7 @@ Double-click the icon to open the log window. Right-click it for:
 - **Show Log**
 - **Switch to …**: change your sim (see above)
 - **Simulator IP…**: send shots to a sim on another PC
+- **Set Up ProTee Link…**: import ProTee's SDK (see [above](#connecting-through-protee-link-optional))
 - **Start with Windows**: launch at login. Turn it off here or in Task Manager's Startup apps
 - **Check for Updates…** / **Automatically Check for Updates**
 - **Quit**
@@ -100,7 +101,7 @@ It never updates without your click. The update check is the only internet traff
 - **Installer:** go to **Settings → Apps → VX Connector → Uninstall**.
 - **Portable:** untick **Start with Windows**, quit, then delete the exe and the `GSPconnect.exe` beside it.
 
-Your settings are kept in `%APPDATA%\VxConnector`. Delete that folder as well if you want to remove everything.
+Your settings are kept in `%APPDATA%\VxConnector`. Delete that folder as well if you want to remove everything. If you used the portable version with ProTee Link, also delete `%LOCALAPPDATA%\VxConnector`, which holds ProTee's SDK.
 
 ## Note
 
