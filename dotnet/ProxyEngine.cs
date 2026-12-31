@@ -74,6 +74,7 @@ public class ProxyEngine : IDisposable
     private CancellationTokenSource? _cts;
     private ShotFolderWatcher? _folderWatcher;
     private OpenConnectListener? _listener;
+    private ProTeeLinkClient? _link;
     private SplitShotMerger? _merger;
     private int _watcherShotNumber;
 
@@ -197,7 +198,7 @@ public class ProxyEngine : IDisposable
 
     private bool _isUpstreamConnected;
     /// <summary>
-    /// True when ProTee Labs is connected to our :12321 listener. Proxy modes only —
+    /// True when ProTee Labs is connected, on :12321 or through ProTee Link. Proxy modes only —
     /// Folder Watcher has no upstream socket, and Direct mode has no listener at all.
     ///
     /// Paired with <see cref="IsConnected"/> this gives the full picture: the relay only
@@ -263,7 +264,7 @@ public class ProxyEngine : IDisposable
             var ct = _cts.Token;
             _merger = new SplitShotMerger(json => _ = HandleUpstreamMessageAsync(json, ct), Emit);
             _listener.MessageReceived += _merger.Offer;
-            _listener.UpstreamConnectionChanged += OnUpstreamConnectionChanged;
+            _listener.UpstreamConnectionChanged += up => OnSourceChanged(ref _listenerUp, up);
 
             if (!_listener.Start())
             {
@@ -286,6 +287,17 @@ public class ProxyEngine : IDisposable
             // PTL arrives (OnUpstreamConnectionChanged). The supervisor still starts now
             // — it idles until PTL is here, then keeps the sim link up from that point.
             _reconnectTask = Task.Run(() => ReconnectLoopAsync(_cts.Token), _cts.Token);
+
+            // Second way in, for users who imported ProTee's SDK. Failing to start it is
+            // not fatal: the :12321 lane above works without it.
+            if (ProTeeLinkSdk.IsInstalled)
+            {
+                _link = new ProTeeLinkClient();
+                _link.Log += Emit;
+                _link.MessageReceived += _merger.Offer;
+                _link.UpstreamConnectionChanged += up => OnSourceChanged(ref _linkUp, up);
+                _link.Start();
+            }
             return true;
         }
 
@@ -354,6 +366,9 @@ public class ProxyEngine : IDisposable
         _folderWatcher = null;
         _listener?.Dispose();
         _listener = null;
+        _link?.Dispose();
+        _link = null;
+        _listenerUp = _linkUp = false;
         _merger?.Dispose();
         _merger = null;
         GspConnectStub.Stop();
@@ -439,6 +454,7 @@ public class ProxyEngine : IDisposable
                     // on that would fire it constantly. See ScheduleReadySignal.
                     if (carriedBallData)
                     {
+                        _link?.ReportShotReceived();
                         _shotAwaitingReadySignal = true;
 
                         // Only blind-schedule for a sim we've never heard announce itself.
@@ -555,6 +571,26 @@ public class ProxyEngine : IDisposable
         {
             Emit($"Folder shot handler error: {ex.Message}");
         }
+    }
+
+    // ProTee Labs can arrive by either route (:12321 or ProTee Link). It counts as connected
+    // while either is up.
+    private readonly object _sourceGate = new();
+    private bool _listenerUp;
+    private bool _linkUp;
+
+    private void OnSourceChanged(ref bool source, bool connected)
+    {
+        bool any;
+        lock (_sourceGate)
+        {
+            source = connected;
+            any = _listenerUp || _linkUp;
+        }
+
+        // A drop on one route while the other is still up changes nothing for the sim. A
+        // connect always counts: ProTee Labs reconnecting starts a new session.
+        if (connected || !any) OnUpstreamConnectionChanged(any);
     }
 
     /// <summary>
@@ -937,6 +973,7 @@ public class ProxyEngine : IDisposable
                     else if (kinds.PlayerInfo)
                     {
                         _simAnnouncesPlayerInfo = true;
+                        ReportPlayerInfoToLink(message);
                         if (!_shotAwaitingReadySignal) continue;
 
                         // The sim's player-info burst is the real "ball placed, game is
@@ -955,6 +992,18 @@ public class ProxyEngine : IDisposable
             Emit($"  Reader error: {ex.Message}");
             InvalidateIfCurrent(stream);
         }
+    }
+
+    /// <summary>
+    /// The ProTee Link equivalent of relaying a Code 201: that route takes the club and
+    /// handedness through an SDK call instead of the raw message.
+    /// </summary>
+    private void ReportPlayerInfoToLink(string message)
+    {
+        if (_link is not { } link) return;
+        using var doc = JsonDocument.Parse(message);
+        if (!doc.RootElement.TryGetProperty("Player", out var player)) return;
+        link.ReportPlayerInfo(ReadString(player, "Club"), ReadString(player, "Handed"));
     }
 
     /// <summary>Tear down the persistent connection if it's still the one this reader was reading.</summary>

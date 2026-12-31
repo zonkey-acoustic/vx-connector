@@ -230,6 +230,7 @@ public class TrayApplicationContext : ApplicationContext
             null,
             (_, _) => SwitchEngineMode(EngineMode.ProxyInfiniteTees));
         var simulatorIpItem = menu.Items.Add("Simulator IP…", null, (_, _) => ChangeSimulatorIp());
+        var linkItem = menu.Items.Add("Set Up ProTee Link…", null, (_, _) => SetUpProTeeLink());
 
         menu.Items.Add(new ToolStripSeparator());
         var startWithWindowsItem = new ToolStripMenuItem("Start with Windows")
@@ -265,6 +266,7 @@ public class TrayApplicationContext : ApplicationContext
                 "Start";
 
             simulatorIpItem.Text = $"Simulator IP ({_engine.SimulatorIp ?? "this PC"})…";
+            linkItem.Text = ProTeeLinkSdk.IsInstalled ? "Update ProTee Link SDK…" : "Set Up ProTee Link…";
             toDrillsItem.Visible = _engine.Mode != EngineMode.ProxyDrills;
             toIteesItem.Visible = _engine.Mode != EngineMode.ProxyInfiniteTees;
         };
@@ -502,6 +504,52 @@ public class TrayApplicationContext : ApplicationContext
         // Paused or stopped stays that way; the address applies on the next start.
         if (_engine.IsRunning) _engine.RestartIn(_engine.Mode);
         ApplyStatus(_engine.Status, forceRefresh: true);
+    }
+
+    /// <summary>
+    /// Import ProTee's SDK DLL from the zip the user downloaded. We can't ship it (see
+    /// <see cref="ProTeeLinkSdk"/>), and importing it is what turns the ProTee Link route on.
+    /// </summary>
+    private void SetUpProTeeLink()
+    {
+        var firstTime = !ProTeeLinkSdk.IsInstalled;
+        if (firstTime)
+        {
+            var go = MessageBox.Show(
+                "ProTee Link is ProTee's own connection for third-party apps. To use it, download the " +
+                "ProTee VX Open SDK from ProTee's support site, then select the zip file here.\n\n" +
+                "The SDK contacts ProTee's server (proteelabs.online) each time VX Connector starts, " +
+                "so it needs an internet connection.\n\nSelect the SDK file now?",
+                "VX Connector", MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
+            if (go != DialogResult.OK) return;
+        }
+
+        using var dialog = new OpenFileDialog
+        {
+            Title = "Select the ProTee Link SDK",
+            Filter = $"ProTee Link SDK (*.zip, {ProTeeLinkSdk.DllName})|*.zip;{ProTeeLinkSdk.DllName}",
+        };
+        if (dialog.ShowDialog() != DialogResult.OK) return;
+
+        try
+        {
+            ProTeeLinkSdk.Import(dialog.FileName);
+        }
+        catch (Exception ex)
+        {
+            _engine.RaiseLog($"ProTee Link setup failed: {ex.Message}");
+            MessageBox.Show($"Could not import the SDK: {ex.Message}",
+                "VX Connector", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        _engine.RaiseLog("ProTee Link SDK imported.");
+        if (firstTime && _engine.IsRunning) _engine.RestartIn(_engine.Mode);
+        MessageBox.Show(
+            firstTime
+                ? "ProTee Link is ready. In ProTee Labs, go to Game Options, choose ProTee Link and click Connect."
+                : "The SDK was updated. Restart VX Connector to use the new version.",
+            "VX Connector", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void ShowForm()

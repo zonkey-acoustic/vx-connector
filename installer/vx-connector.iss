@@ -96,6 +96,8 @@ Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; \
 Type: files; Name: "{app}\GSPconnect.exe"
 Type: filesandordirs; Name: "{localappdata}\VxConnector\stub"
 Type: filesandordirs; Name: "{localappdata}\VxConnector\update"
+; ProTee's SDK DLL, if the user imported it for ProTee Link.
+Type: filesandordirs; Name: "{localappdata}\VxConnector\sdk"
 
 [Code]
 { VX Connector has no mutex; its own single-instance handling is kill-based (see

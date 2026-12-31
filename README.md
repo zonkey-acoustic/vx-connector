@@ -41,6 +41,18 @@ When both ProTee Labs and your sim are connected, the tray icon turns **green** 
 
 Start them in any order. Your sim shows "not connected" until ProTee Labs connects too. That's on purpose: it stops the sim from showing **READY** when no shot could actually reach it.
 
+### Connecting through ProTee Link (optional)
+
+ProTee Link is ProTee's own connection for third-party apps. It's in beta, and ProTee doesn't support apps that use it. The GSPro connection above keeps working either way.
+
+1. Download the ProTee VX Open SDK from [ProTee's support site](https://csc.protee-united.com/hc/en-us/articles/32807169914652-ProTee-VX-Open-SDK-Third-Party-Software-Integration-and-Support-Policy). VX Connector doesn't include it.
+2. Right-click the tray icon, choose **Set Up ProTee Link…** and select the zip file.
+3. In ProTee Labs, go to **Game Options → Game: ProTee Link** and click **Connect**. You need to click **Connect** again whenever VX Connector restarts.
+
+- The SDK contacts ProTee's server (`proteelabs.online`) when it connects, so it needs an internet connection.
+- If ProTee Labs keeps switching back to GSPro, turn off auto-connect for GSPro in its Game Options.
+- ProTee Link doesn't provide closure rate.
+
 ### Choosing your sim
 
 On first launch VX Connector picks **Infinite Tees** if it's installed and **OpenAPI Compatible** if not. To change it, right-click the tray icon:
@@ -81,7 +93,7 @@ The version number is shown at the top of the menu and on the first line of the 
 
 VX Connector checks GitHub for new releases when it starts and every six hours after that. When an update is available, an **Update to v…** item appears at the top of the tray menu. Click it and VX Connector downloads the update, checks its SHA-256 hash, and restarts with the same sim selected. Forwarding stops for a few seconds while it restarts, so don't update mid-shot.
 
-It never updates without your click. The update check is the only internet traffic VX Connector sends, and you can turn it off from the tray menu.
+It never updates without your click. The update check is the only internet traffic VX Connector itself sends, and you can turn it off from the tray menu. If you set up [ProTee Link](#connecting-through-protee-link-optional), ProTee's SDK also contacts ProTee's server.
 
 ## Uninstalling
 
