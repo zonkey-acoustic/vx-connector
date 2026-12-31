@@ -47,6 +47,8 @@ ProTee Link is ProTee's own connection for third-party apps. It's in beta, and P
 
 By using ProTee Link, you accept [ProTee's terms](https://csc.protee-united.com/hc/en-us/articles/32807169914652-ProTee-VX-Open-SDK-Third-Party-Software-Integration-and-Support-Policy).
 
+It requires ProTee Labs 1.12.24 or later (tested on 1.12.26). On older versions, use the GSPro connection.
+
 1. Download the ProTee VX Open SDK from [ProTee's support site](https://csc.protee-united.com/hc/en-us/articles/32807169914652-ProTee-VX-Open-SDK-Third-Party-Software-Integration-and-Support-Policy). VX Connector doesn't include it.
 2. Right-click the tray icon, choose **Set Up ProTee Link…** and select the zip file.
 3. In ProTee Labs, go to **Game Options → Game: ProTee Link** and click **Connect**. You need to click **Connect** again whenever VX Connector restarts.
