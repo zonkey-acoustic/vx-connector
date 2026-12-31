@@ -17,7 +17,7 @@ Any other sim that accepts GSPro OpenAPI (OpenConnect) shots on port 921 should 
 ## Requirements
 
 - Windows 10/11 (x64)
-- ProTee Labs with a ProTee VX. ProTee Link needs ProTee Labs 1.12.24 or later (tested on 1.12.26)
+- ProTee Labs with a ProTee VX. ProTee Link needs ProTee Labs beta 1.12.24 or later (tested on 1.12.26)
 - A sim from the [table above](#supported-sims)
 
 ## Install
@@ -63,7 +63,7 @@ Your sim shows "not connected" until ProTee Labs connects too. That's on purpose
 
 ### Using the GSPro connection instead
 
-Use this if your ProTee Labs is older than 1.12.24, you have no internet connection, or ProTee Link isn't working. There's nothing to set up, and you don't need GSPro.
+Use this if your ProTee Labs is older than beta 1.12.24, you have no internet connection, or ProTee Link isn't working. There's nothing to set up, and you don't need GSPro.
 
 Follow the [same steps](#2-connect-and-play), but choose **Game Options → Game: GSPro** in ProTee Labs. It warns that *"connecting through the OpenAPI connector is no longer supported"*. Dismiss the warning. Shots still come through.
 

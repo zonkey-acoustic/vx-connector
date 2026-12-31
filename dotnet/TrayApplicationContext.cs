@@ -542,7 +542,7 @@ public class TrayApplicationContext : ApplicationContext
             Text =
                 "ProTee Link is ProTee's own connection for third-party apps. To use it, download the " +
                 "ProTee VX Open SDK from ProTee's page, then select the zip file here.\n\n" +
-                "\u2022 It needs ProTee Labs 1.12.24 or later.\n" +
+                "\u2022 It needs ProTee Labs beta 1.12.24 or later.\n" +
                 "\u2022 ProTee doesn't support or endorse VX Connector or this connection.\n" +
                 "\u2022 ProTee can change or withdraw ProTee Link at any time.\n" +
                 "\u2022 It needs an internet connection: the SDK contacts ProTee's server " +
