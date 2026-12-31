@@ -36,7 +36,7 @@ public static class UserSettings
         "VxConnector", "settings.json");
 
     /// <summary>What's on disk. Null members mean "the file didn't say".</summary>
-    private sealed record Stored(EngineMode? LastMode, bool? UpdateChecks, string? SimulatorIp, int Schema);
+    private sealed record Stored(EngineMode? LastMode, bool? UpdateChecks, string? SimulatorIp, bool? LinkPromptAnswered, int Schema);
 
     public static EngineMode? LoadLastMode()
     {
@@ -67,6 +67,14 @@ public static class UserSettings
     public static void SaveSimulatorIp(string? ip) => Write(Read() with { SimulatorIp = ip });
 
     /// <summary>
+    /// Whether the user has answered the one-time offer to set up ProTee Link. Kept so
+    /// someone who chose the GSPro connection isn't asked again at every launch.
+    /// </summary>
+    public static bool LoadLinkPromptAnswered() => Read().LinkPromptAnswered ?? false;
+
+    public static void SaveLinkPromptAnswered() => Write(Read() with { LinkPromptAnswered = true });
+
+    /// <summary>
     /// A saved FolderWatcher mode comes from v1.3.3 or earlier (the only forwarding
     /// mode then) or from the tray's old Legacy submenu (v1.4.0–v1.5.4). On ProTee
     /// Labs 1.12.9.0+ that mode receives nothing at all, and the tray can no longer
@@ -88,7 +96,7 @@ public static class UserSettings
         try
         {
             // No file yet: nothing saved, and nothing to migrate either.
-            if (!File.Exists(SettingsPath)) return new Stored(null, null, null, CurrentSchema);
+            if (!File.Exists(SettingsPath)) return new Stored(null, null, null, null, CurrentSchema);
 
             using var doc = JsonDocument.Parse(File.ReadAllBytes(SettingsPath));
             var root = doc.RootElement;
@@ -111,17 +119,23 @@ public static class UserSettings
                     ? ip.GetString()
                     : null;
 
+            bool? linkPrompt =
+                root.TryGetProperty("linkPromptAnswered", out var lp)
+                && lp.ValueKind is JsonValueKind.True or JsonValueKind.False
+                    ? lp.GetBoolean()
+                    : null;
+
             int schema = root.TryGetProperty("schema", out var s) && s.ValueKind == JsonValueKind.Number
                 ? s.GetInt32()
                 : 1;
 
-            return new Stored(mode, checks, simulatorIp, schema);
+            return new Stored(mode, checks, simulatorIp, linkPrompt, schema);
         }
         catch
         {
             // Locked or malformed — treat as no saved preferences.
         }
-        return new Stored(null, null, null, CurrentSchema);
+        return new Stored(null, null, null, null, CurrentSchema);
     }
 
     private static void Write(Stored settings)
@@ -138,6 +152,7 @@ public static class UserSettings
                     lastMode = settings.LastMode?.ToString(),
                     checkForUpdates = settings.UpdateChecks,
                     simulatorIp = settings.SimulatorIp,
+                    linkPromptAnswered = settings.LinkPromptAnswered,
                 },
                 new JsonSerializerOptions
                 {

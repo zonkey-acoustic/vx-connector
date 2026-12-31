@@ -77,6 +77,13 @@ public class TrayApplicationContext : ApplicationContext
         ApplyStatus(_engine.Status, forceRefresh: true);
 
         _updates.Start();
+
+        // ProTee Link is the recommended route but needs a one-time import, so offer it.
+        // Posted so the tray is up and the message loop running before a dialog opens.
+        // Not while paused for GSPro: that user is busy with another sim.
+        if (_engine.ProxyMode && _engine.PauseReason == PauseReason.None
+            && !ProTeeLinkSdk.IsInstalled && !UserSettings.LoadLinkPromptAnswered())
+            _ui?.Post(_ => SetUpProTeeLink(offer: true), null);
     }
 
     private void OnStatusChanged(ConnectionStatus status) => ApplyStatus(status, forceRefresh: false);
@@ -512,7 +519,7 @@ public class TrayApplicationContext : ApplicationContext
     /// Shown before the first import. ProTee's terms bind end users as well as developers,
     /// and ask developers to tell users the integration is unsupported, so say both here.
     /// </summary>
-    internal static (TaskDialogPage Page, TaskDialogButton SelectFile) BuildLinkSetupPage()
+    internal static (TaskDialogPage Page, TaskDialogButton SelectFile) BuildLinkSetupPage(bool offer)
     {
         var selectFile = new TaskDialogButton("Select SDK file…");
         var openTerms = new TaskDialogButton("Open ProTee's page") { AllowCloseDialog = false };
@@ -529,21 +536,26 @@ public class TrayApplicationContext : ApplicationContext
         var page = new TaskDialogPage
         {
             Caption = "VX Connector",
-            Heading = "Set up ProTee Link",
+            Heading = offer ? "Set up ProTee Link (recommended)" : "Set up ProTee Link",
             Icon = TaskDialogIcon.Information,
             AllowCancel = true,
             Text =
                 "ProTee Link is ProTee's own connection for third-party apps. To use it, download the " +
                 "ProTee VX Open SDK from ProTee's page, then select the zip file here.\n\n" +
+                "\u2022 It needs ProTee Labs 1.12.24 or later.\n" +
                 "\u2022 ProTee doesn't support or endorse VX Connector or this connection.\n" +
                 "\u2022 ProTee can change or withdraw ProTee Link at any time.\n" +
                 "\u2022 It needs an internet connection: the SDK contacts ProTee's server " +
                 "(proteelabs.online) when it connects.\n\n" +
-                "By using ProTee Link, you accept ProTee's terms, which are on the same page.",
+                "By using ProTee Link, you accept ProTee's terms, which are on the same page." +
+                (offer
+                    ? "\n\nYou can keep using the GSPro connection instead. To set up ProTee Link " +
+                      "later, right-click the tray icon."
+                    : ""),
         };
         page.Buttons.Add(selectFile);
         page.Buttons.Add(openTerms);
-        page.Buttons.Add(TaskDialogButton.Cancel);
+        page.Buttons.Add(offer ? new TaskDialogButton("Use GSPro instead") : TaskDialogButton.Cancel);
         page.DefaultButton = selectFile;
         return (page, selectFile);
     }
@@ -552,13 +564,18 @@ public class TrayApplicationContext : ApplicationContext
     /// Import ProTee's SDK DLL from the zip the user downloaded. We can't ship it (see
     /// <see cref="ProTeeLinkSdk"/>), and importing it is what turns the ProTee Link route on.
     /// </summary>
-    private void SetUpProTeeLink()
+    /// <param name="offer">True for the one-time offer at startup, false from the tray menu.</param>
+    private void SetUpProTeeLink(bool offer = false)
     {
         var firstTime = !ProTeeLinkSdk.IsInstalled;
         if (firstTime)
         {
-            var (page, selectFile) = BuildLinkSetupPage();
-            if (TaskDialog.ShowDialog(page) != selectFile) return;
+            var (page, selectFile) = BuildLinkSetupPage(offer);
+            if (TaskDialog.ShowDialog(page) != selectFile)
+            {
+                if (offer) UserSettings.SaveLinkPromptAnswered();
+                return;
+            }
         }
 
         using var dialog = new OpenFileDialog
@@ -584,7 +601,8 @@ public class TrayApplicationContext : ApplicationContext
         if (firstTime && _engine.IsRunning) _engine.RestartIn(_engine.Mode);
         MessageBox.Show(
             firstTime
-                ? "ProTee Link is ready. In ProTee Labs, go to Game Options, choose ProTee Link and click Connect."
+                ? "ProTee Link is ready. In ProTee Labs, go to Game Options, choose ProTee Link and click Connect.\n\n" +
+                  "If auto-connect is on for GSPro there, turn it off, or ProTee Labs will switch back to GSPro."
                 : "The SDK was updated. Restart VX Connector to use the new version.",
             "VX Connector", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
