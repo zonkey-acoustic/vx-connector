@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace VxProxy;
 
 public class TrayApplicationContext : ApplicationContext
@@ -507,6 +509,46 @@ public class TrayApplicationContext : ApplicationContext
     }
 
     /// <summary>
+    /// Shown before the first import. ProTee's terms bind end users as well as developers,
+    /// and ask developers to tell users the integration is unsupported, so say both here.
+    /// </summary>
+    internal static (TaskDialogPage Page, TaskDialogButton SelectFile) BuildLinkSetupPage()
+    {
+        var selectFile = new TaskDialogButton("Select SDK file…");
+        var openTerms = new TaskDialogButton("Open ProTee's page") { AllowCloseDialog = false };
+        openTerms.Click += (_, _) =>
+        {
+            try { Process.Start(new ProcessStartInfo(ProTeeLinkSdk.TermsUrl) { UseShellExecute = true }); }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Could not open the page: {ex.Message}\n\n{ProTeeLinkSdk.TermsUrl}",
+                    "VX Connector", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        };
+
+        var page = new TaskDialogPage
+        {
+            Caption = "VX Connector",
+            Heading = "Set up ProTee Link",
+            Icon = TaskDialogIcon.Information,
+            AllowCancel = true,
+            Text =
+                "ProTee Link is ProTee's own connection for third-party apps. To use it, download the " +
+                "ProTee VX Open SDK from ProTee's page, then select the zip file here.\n\n" +
+                "\u2022 ProTee doesn't support or endorse VX Connector or this connection.\n" +
+                "\u2022 ProTee can change or withdraw ProTee Link at any time.\n" +
+                "\u2022 It needs an internet connection: the SDK contacts ProTee's server " +
+                "(proteelabs.online) when it connects.\n\n" +
+                "By using ProTee Link, you accept ProTee's terms, which are on the same page.",
+        };
+        page.Buttons.Add(selectFile);
+        page.Buttons.Add(openTerms);
+        page.Buttons.Add(TaskDialogButton.Cancel);
+        page.DefaultButton = selectFile;
+        return (page, selectFile);
+    }
+
+    /// <summary>
     /// Import ProTee's SDK DLL from the zip the user downloaded. We can't ship it (see
     /// <see cref="ProTeeLinkSdk"/>), and importing it is what turns the ProTee Link route on.
     /// </summary>
@@ -515,13 +557,8 @@ public class TrayApplicationContext : ApplicationContext
         var firstTime = !ProTeeLinkSdk.IsInstalled;
         if (firstTime)
         {
-            var go = MessageBox.Show(
-                "ProTee Link is ProTee's own connection for third-party apps. To use it, download the " +
-                "ProTee VX Open SDK from ProTee's support site, then select the zip file here.\n\n" +
-                "The SDK contacts ProTee's server (proteelabs.online) each time VX Connector starts, " +
-                "so it needs an internet connection.\n\nSelect the SDK file now?",
-                "VX Connector", MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
-            if (go != DialogResult.OK) return;
+            var (page, selectFile) = BuildLinkSetupPage();
+            if (TaskDialog.ShowDialog(page) != selectFile) return;
         }
 
         using var dialog = new OpenFileDialog

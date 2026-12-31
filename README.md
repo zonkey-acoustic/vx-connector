@@ -43,7 +43,9 @@ Start them in any order. Your sim shows "not connected" until ProTee Labs connec
 
 ### Connecting through ProTee Link (optional)
 
-ProTee Link is ProTee's own connection for third-party apps. It's in beta, and ProTee doesn't support apps that use it. The GSPro connection above keeps working either way.
+ProTee Link is ProTee's own connection for third-party apps. It's in beta, and ProTee can change or withdraw it at any time. ProTee doesn't support or endorse VX Connector or this connection, so please report problems [here](https://github.com/zonkey-acoustic/vx-connector/issues) rather than to ProTee. The GSPro connection above doesn't depend on it.
+
+By using ProTee Link, you accept [ProTee's terms](https://csc.protee-united.com/hc/en-us/articles/32807169914652-ProTee-VX-Open-SDK-Third-Party-Software-Integration-and-Support-Policy).
 
 1. Download the ProTee VX Open SDK from [ProTee's support site](https://csc.protee-united.com/hc/en-us/articles/32807169914652-ProTee-VX-Open-SDK-Third-Party-Software-Integration-and-Support-Policy). VX Connector doesn't include it.
 2. Right-click the tray icon, choose **Set Up ProTee Link…** and select the zip file.

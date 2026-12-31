@@ -18,6 +18,10 @@ internal static class ProTeeLinkSdk
 {
     public const string DllName = "ProTeeConnector.dll";
 
+    /// <summary>ProTee's article with the SDK download and the terms for using it.</summary>
+    public const string TermsUrl =
+        "https://csc.protee-united.com/hc/en-us/articles/32807169914652-ProTee-VX-Open-SDK-Third-Party-Software-Integration-and-Support-Policy";
+
     public static readonly string DllPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "VxConnector", "sdk", DllName);
