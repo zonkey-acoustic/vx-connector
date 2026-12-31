@@ -11,6 +11,7 @@ An unofficial Windows tray app that sends shots from a ProTee VX launch monitor 
 | The Fitting Bay | OpenAPI Compatible | 921 | ✅ |
 | Drills | OpenAPI Compatible | 921 | ✅ |
 | Muni Golf | OpenAPI Compatible | 921 | ✅ |
+| manydivots | OpenAPI Compatible | 921 | ✅ |
 
 Any other sim that accepts GSPro OpenAPI (OpenConnect) shots on port 921 should work in OpenAPI Compatible mode. If you've tried one that isn't listed, please open an issue and say whether it worked.
 
@@ -74,7 +75,7 @@ VX Connector always listens for both, so you can switch between them in ProTee L
 On first launch VX Connector picks **Infinite Tees** if it's installed and **OpenAPI Compatible** if not. To change it, right-click the tray icon:
 
 - **Switch to Infinite Tees** sends shots to port 999.
-- **Switch to OpenAPI Compatible** sends shots to port 921, for Drills, ShotForge, The Fitting Bay, Muni Golf and other OpenAPI-compatible sims. If you've changed Drills's port, VX Connector reads it from Drills's settings. Other sims need to listen on 921.
+- **Switch to OpenAPI Compatible** sends shots to port 921, for Drills, ShotForge, The Fitting Bay, Muni Golf, manydivots and other OpenAPI-compatible sims. If you've changed Drills's port, VX Connector reads it from Drills's settings. Other sims need to listen on 921.
 
 VX Connector remembers your choice. You can also pick on the command line with `--proxy-itees` or `--proxy-open-api`.
 
